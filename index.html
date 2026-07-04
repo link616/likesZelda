@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>迷你冒险 Demo</title>
+<style>
+  :root{
+    --hp:#e23b3b;
+    --hp-bg:#3a0d0d;
+    --gold:#ffd23f;
+    --orange:#ff8c42;
+    --blue:#3da9fc;
+    --green:#36c98a;
+    --ink:#0e1320;
+    --glass:rgba(14,19,32,.55);
+    --glass-line:rgba(255,255,255,.18);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    width:100%;height:100%;overflow:hidden;background:#9bd2f5;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+    color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none;
+  }
+  #app{position:fixed;inset:0;}
+  canvas{display:block;width:100%;height:100%;}
+
+  /* ===== 顶部状态栏 ===== */
+  #hud-top{
+    position:absolute;top:0;left:0;right:0;
+    padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;
+    display:flex;flex-direction:column;gap:8px;
+    pointer-events:none;z-index:10;
+  }
+  .hp-wrap{
+    display:flex;align-items:center;gap:10px;
+    background:var(--glass);border:1px solid var(--glass-line);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border-radius:14px;padding:8px 12px;max-width:340px;
+  }
+  .hp-label{font-size:12px;font-weight:700;letter-spacing:1px;opacity:.85;}
+  .hp-bar{flex:1;height:14px;background:var(--hp-bg);border-radius:8px;overflow:hidden;border:1px solid rgba(0,0,0,.4);}
+  #hp-fill{height:100%;width:100%;background:linear-gradient(90deg,#ff5a5a,#e23b3b);transition:width .2s ease;}
+  #hp-text{font-size:12px;font-weight:700;min-width:48px;text-align:right;}
+  #quest{
+    background:var(--glass);border:1px solid var(--glass-line);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600;
+    align-self:flex-start;max-width:90%;line-height:1.4;
+  }
+  #quest .tag{color:var(--gold);margin-right:6px;}
+
+  /* ===== 虚拟摇杆 ===== */
+  #joystick{
+    position:absolute;left:calc(env(safe-area-inset-left,0px) + 22px);
+    bottom:calc(env(safe-area-inset-bottom,0px) + 28px);
+    width:128px;height:128px;border-radius:50%;
+    background:rgba(255,255,255,.10);border:2px solid rgba(255,255,255,.30);
+    display:none;z-index:20;touch-action:none;
+  }
+  #joystick .stick{
+    position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:rgba(255,255,255,.55);border:2px solid rgba(255,255,255,.85);
+    box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;
+  }
+  body.touch #joystick{display:block;}
+
+  /* ===== 右下动作按钮 ===== */
+  #actions{
+    position:absolute;right:calc(env(safe-area-inset-right,0px) + 22px);
+    bottom:calc(env(safe-area-inset-bottom,0px) + 28px);
+    display:none;gap:18px;align-items:flex-end;z-index:20;
+  }
+  body.touch #actions{display:flex;}
+  .act-btn{
+    width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.6);
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:800;letter-spacing:1px;color:#fff;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    box-shadow:0 6px 16px rgba(0,0,0,.35);touch-action:none;
+    transition:transform .08s ease, background .15s ease;
+  }
+  .act-btn:active{transform:scale(.92);}
+  #btn-jump{background:rgba(61,169,252,.55);}
+  #btn-attack{background:rgba(255,140,66,.62);width:96px;height:96px;}
+  .act-btn svg{width:38px;height:38px;fill:#fff;}
+
+  /* ===== 桌面端按键提示 ===== */
+  #keys-hint{
+    position:absolute;right:14px;top:calc(env(safe-area-inset-top,0px) + 70px);
+    background:var(--glass);border:1px solid var(--glass-line);
+    border-radius:10px;padding:8px 10px;font-size:11px;line-height:1.6;
+    z-index:10;max-width:180px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  }
+  body.touch #keys-hint{display:none;}
+  #keys-hint b{color:var(--gold);}
+
+  /* ===== 加载 / 结束遮罩 ===== */
+  .overlay{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at center,rgba(10,14,26,.78),rgba(10,14,26,.94));
+    z-index:50;text-align:center;padding:24px;
+  }
+  .overlay.hidden{display:none;}
+  .card{
+    background:rgba(20,26,44,.85);border:1px solid var(--glass-line);
+    border-radius:20px;padding:28px 24px;max-width:380px;width:100%;
+    box-shadow:0 20px 60px rgba(0,0,0,.5);
+  }
+  .card h1{font-size:26px;margin-bottom:8px;letter-spacing:1px;}
+  .card p{font-size:14px;line-height:1.6;opacity:.85;margin-bottom:18px;}
+  .card .stats{font-size:12px;opacity:.7;margin-bottom:16px;}
+  .btn-primary{
+    display:inline-block;padding:14px 28px;border-radius:12px;border:none;cursor:pointer;
+    background:linear-gradient(135deg,var(--gold),var(--orange));color:#1a1208;
+    font-size:15px;font-weight:800;letter-spacing:1px;
+    box-shadow:0 8px 22px rgba(255,140,66,.4);transition:transform .1s ease;
+  }
+  .btn-primary:active{transform:scale(.95);}
+  .win h1{color:var(--green);}
+  .lose h1{color:var(--hp);}
+  .legend{display:flex;flex-direction:column;gap:6px;font-size:12px;text-align:left;margin:10px auto 18px;max-width:280px;}
+  .legend .row{display:flex;align-items:center;gap:8px;}
+  .legend .dot{width:14px;height:14px;border-radius:4px;flex:0 0 auto;}
+
+  /* 竖屏时缩小摇杆与按钮，避免遮挡 */
+  @media (orientation:portrait) and (max-width:560px){
+    #joystick{width:108px;height:108px;left:14px;bottom:18px;}
+    #joystick .stick{width:48px;height:48px;}
+    #actions{right:14px;bottom:18px;gap:12px;}
+    .act-btn{width:72px;height:72px;}
+    #btn-attack{width:84px;height:84px;}
+    #keys-hint{display:none;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HUD -->
+  <div id="hud-top">
+    <div class="hp-wrap">
+      <span class="hp-label">HP</span>
+      <div class="hp-bar"><div id="hp-fill"></div></div>
+      <span id="hp-text">100/100</span>
+    </div>
+    <div id="quest"><span class="tag">任务</span><span id="quest-text">寻找金色钥匙</span></div>
+  </div>
+
+  <div id="keys-hint">
+    <b>WASD</b> 移动 · <b>空格</b> 跳跃<br/>
+    <b>鼠标左键 / J</b> 攻击<br/>
+    <b>R</b> 重置
+  </div>
+
+  <!-- 触屏控制 -->
+  <div id="joystick"><div class="stick"></div></div>
+  <div id="actions">
+    <div class="act-btn" id="btn-jump">
+      <svg viewBox="0 0 24 24"><path d="M12 2l7 8h-4v6H9v-6H5z"/></svg>
+    </div>
+    <div class="act-btn" id="btn-attack">
+      <svg viewBox="0 0 24 24"><path d="M6.9 17.1L3 21l-1-1 3.9-3.9-3-3 12-12 4 4-12 12-3-3z"/></svg>
+    </div>
+  </div>
+
+  <!-- 开始遮罩 -->
+  <div class="overlay" id="start-screen">
+    <div class="card">
+      <h1>迷你冒险</h1>
+      <p>一个灵感来自《塞尔达传说》的浏览器 3D 冒险原型。找到金色钥匙、打开木门、抵达绿色终点光柱即可通关。</p>
+      <div class="legend">
+        <div class="row"><span class="dot" style="background:#3da9fc"></span>你（蓝色勇者）</div>
+        <div class="row"><span class="dot" style="background:#e23b3b"></span>敌人（接触会受伤，攻击可击败）</div>
+        <div class="row"><span class="dot" style="background:#ffd23f"></span>金色钥匙（需拾取）</div>
+        <div class="row"><span class="dot" style="background:#36c98a"></span>终点光柱（通关）</div>
+      </div>
+      <button class="btn-primary" id="btn-start">开始冒险</button>
+    </div>
+  </div>
+
+  <!-- 结束遮罩 -->
+  <div class="overlay hidden" id="end-screen">
+    <div class="card" id="end-card">
+      <h1 id="end-title">通关！</h1>
+      <p id="end-msg"></p>
+      <div class="stats" id="end-stats"></div>
+      <button class="btn-primary" id="btn-restart">再来一次</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+ *  配置
+ * ============================================================ */
+const CFG = {
+  world: { half: 48 },              // 地图半边长（边界墙内）
+  player: {
+    radius: 0.6, height: 1.8, speed: 7.0, jumpV: 7.5,
+    gravity: 18, maxHp: 100, attackRange: 2.6, attackArc: Math.PI*0.55,
+    attackDmg: 50, attackCooldown: 0.45, invuln: 0.6, respawnHp: 100
+  },
+  enemy: { radius: 0.7, speed: 3.2, dmg: 18, hp: 50, touchCd: 0.8 },
+  cam: { distance: 8.5, height: 5.0, lerp: 6.0 }
+};
+
+/* ============================================================
+ *  全局状态
+ * ============================================================ */
+const State = {
+  status: 'idle',          // idle | playing | won | dead
+  player: {
+    pos: new THREE.Vector3(0, 0, 8),
+    vel: new THREE.Vector3(),
+    yaw: 0,
+    onGround: true,
+    hp: CFG.player.maxHp,
+    hasKey: false,
+    attackTimer: 0,
+    attackActive: 0,       // 攻击判定剩余时间
+    invulnTimer: 0,
+  },
+  enemies: [],
+  puzzle: { keyPicked: false, doorOpen: false, reachedGoal: false },
+  spawnPoint: new THREE.Vector3(0, 0, 8),
+  startTime: 0,
+  elapsed: 0,
+  enemyTouchCd: {}         // 每敌人接触冷却
+};
+
+/* ============================================================
+ *  输入抽象
+ * ============================================================ */
+const Input = {
+  move: { x: 0, y: 0 },     // y: +前 -后 ; x: +右 -左
+  jumpQueued: false,
+  attackQueued: false,
+  _keys: {},
+  init() {
+    window.addEventListener('keydown', e => {
+      this._keys[e.code] = true;
+      if (e.code === 'Space') { this.jumpQueued = true; e.preventDefault(); }
+      if (e.code === 'KeyJ')  { this.attackQueued = true; }
+      if (e.code === 'KeyR')  { resetGame(); }
+    });
+    window.addEventListener('keyup', e => { this._keys[e.code] = false; });
+
+    // 鼠标攻击（点击画布）
+    renderer.domElement.addEventListener('mousedown', e => {
+      if (e.button === 0) this.attackQueued = true;
+    });
+    // 触屏点击画布（右侧按钮以外区域）也触发攻击，便于纯触屏
+    // 但左下摇杆区由摇杆处理，这里用 actions 按钮显式触发
+
+    this._setupJoystick();
+    this._setupButtons();
+  },
+  poll() {
+    // 键盘归一化
+    let kx = 0, ky = 0;
+    if (this._keys['KeyW'] || this._keys['ArrowUp'])    ky += 1;
+    if (this._keys['KeyS'] || this._keys['ArrowDown'])  ky -= 1;
+    if (this._keys['KeyD'] || this._keys['ArrowRight']) kx += 1;
+    if (this._keys['KeyA'] || this._keys['ArrowLeft'])  kx -= 1;
+    // 合并摇杆（摇杆优先）
+    let mx = this._joy.x, my = this._joy.y;
+    if (mx === 0 && my === 0) { mx = kx; my = ky; }
+    const len = Math.hypot(mx, my);
+    if (len > 1) { mx /= len; my /= len; }
+    this.move.x = mx; this.move.y = my;
+  },
+  _joy: { x: 0, y: 0, active: false, id: null, cx: 0, cy: 0 },
+  _setupJoystick() {
+    const el = document.getElementById('joystick');
+    const stick = el.querySelector('.stick');
+    const maxR = 44;
+    const setStick = (dx, dy) => {
+      stick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    };
+    const reset = () => {
+      this._joy.x = 0; this._joy.y = 0; this._joy.active = false; this._joy.id = null;
+      setStick(0, 0);
+    };
+    const start = (cx, cy, id) => {
+      const r = el.getBoundingClientRect();
+      this._joy.cx = r.left + r.width/2;
+      this._joy.cy = r.top + r.height/2;
+      this._joy.active = true; this._joy.id = id;
+      move(cx, cy);
+    };
+    const move = (cx, cy) => {
+      let dx = cx - this._joy.cx;
+      let dy = cy - this._joy.cy;
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = dx/d*maxR; dy = dy/d*maxR; }
+      setStick(dx, dy);
+      this._joy.x = dx / maxR;
+      this._joy.y = -dy / maxR;   // 屏幕下=负 → 前=正
+    };
+    el.addEventListener('touchstart', e => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      start(t.clientX, t.clientY, t.identifier);
+    }, { passive: false });
+    el.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === this._joy.id) { move(t.clientX, t.clientY); break; }
+      }
+    }, { passive: false });
+    const endHandler = e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === this._joy.id) { reset(); break; }
+      }
+    };
+    el.addEventListener('touchend', endHandler, { passive: false });
+    el.addEventListener('touchcancel', endHandler, { passive: false });
+  },
+  _setupButtons() {
+    const jumpBtn = document.getElementById('btn-jump');
+    const atkBtn  = document.getElementById('btn-attack');
+    const press = (el, cb) => {
+      el.addEventListener('touchstart', e => { e.preventDefault(); cb(); }, { passive: false });
+      el.addEventListener('mousedown', e => { e.preventDefault(); cb(); });
+    };
+    press(jumpBtn, () => { this.jumpQueued = true; });
+    press(atkBtn,  () => { this.attackQueued = true; });
+  }
+};
+
+/* ============================================================
+ *  渲染器 / 场景 / 相机
+ * ============================================================ */
+function createRenderer() {
+  // 优先尝试 WebGL2，回退到 WebGL1，仍失败则提示用户
+  try {
+    const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    return r;
+  } catch (e) { /* 继续尝试下方 */ }
+  try {
+    return new THREE.WebGLRenderer({ antialias: true, failIfMajorPerformanceCaveat: false });
+  } catch (e) { /* 仍失败 */ }
+  return null;
+}
+let renderer = createRenderer();
+if (!renderer) {
+  const fallback = document.createElement('div');
+  fallback.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;background:#0e1320;color:#fff;font-family:sans-serif;z-index:999;';
+  fallback.innerHTML = '<div><h2 style="color:#ffd23f;margin-bottom:10px;">无法启用 WebGL</h2><p style="opacity:.85;line-height:1.6;max-width:420px;">本游戏需要 WebGL 支持。请在 iPad Safari 或 Microsoft Edge 等支持 WebGL 的浏览器中打开。若浏览器禁用了硬件加速，请在设置中开启。</p></div>';
+  document.body.appendChild(fallback);
+  throw new Error('WebGL unavailable');
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bd2f5);
+scene.fog = new THREE.Fog(0x9bd2f5, 40, 95);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 200);
+
+// 光照
+const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+scene.add(ambient);
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.05);
+sun.position.set(28, 40, 18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 120;
+sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
+sun.shadow.camera.top = 40; sun.shadow.camera.bottom = -40;
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x4a7a3a, 0.45);
+scene.add(hemi);
+
+/* ============================================================
+ *  地图构建
+ * ============================================================ */
+const colliders = [];   // 静态 AABB 障碍 {min:V3,max:V3, blocks:true}
+const waterAreas = [];  // 水池不可进入 {min:V3,max:V3}
+
+function addGround() {
+  const g = new THREE.PlaneGeometry(CFG.world.half*2, CFG.world.half*2, 1, 1);
+  const m = new THREE.MeshStandardMaterial({ color: 0x6fb24a, roughness: 1 });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.rotation.x = -Math.PI/2;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+
+  // 路径引导（浅色地块）
+  const pathMat = new THREE.MeshStandardMaterial({ color: 0xcdbb8e, roughness: 1 });
+  const pathGeo = new THREE.PlaneGeometry(3, 14);
+  const path = new THREE.Mesh(pathGeo, pathMat);
+  path.rotation.x = -Math.PI/2;
+  path.position.set(0, 0.02, 0);
+  path.receiveShadow = true;
+  scene.add(path);
+}
+
+function addBoundaryWalls() {
+  const h = CFG.world.half;
+  const wallH = 2.5, wallT = 1;
+  const mat = new THREE.MeshStandardMaterial({ color: 0x6b4f2a, roughness: 0.9 });
+  const make = (x, z, w, d) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), mat);
+    mesh.position.set(x, wallH/2, z);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    scene.add(mesh);
+    colliders.push({
+      min: new THREE.Vector3(x-w/2, 0, z-d/2),
+      max: new THREE.Vector3(x+w/2, wallH, z+d/2),
+      blocks: true
+    });
+  };
+  const L = h*2 + wallT;
+  make(0, -h, L, wallT);
+  make(0,  h, L, wallT);
+  make(-h, 0, wallT, L);
+  make( h, 0, wallT, L);
+
+  // 山体（在地图一角，作为障碍 + 视觉）
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 1 });
+  const mountain = new THREE.Mesh(new THREE.ConeGeometry(10, 12, 5), rockMat);
+  mountain.position.set(-32, 6, -32);
+  mountain.castShadow = true; mountain.receiveShadow = true;
+  scene.add(mountain);
+  // 山的碰撞用一个大 AABB（近似）
+  colliders.push({
+    min: new THREE.Vector3(-42, 0, -42),
+    max: new THREE.Vector3(-22, 12, -22),
+    blocks: true
+  });
+  // 小山丘
+  const hill = new THREE.Mesh(new THREE.ConeGeometry(5, 5, 5), rockMat);
+  hill.position.set(34, 2.5, -34); hill.castShadow = true; hill.receiveShadow = true;
+  scene.add(hill);
+  colliders.push({ min:new THREE.Vector3(28,0,-40), max:new THREE.Vector3(40,5,-28), blocks:true });
+}
+
+function addWater() {
+  // 水池：左上区域
+  const wgeo = new THREE.PlaneGeometry(14, 10);
+  const wmat = new THREE.MeshStandardMaterial({
+    color: 0x3f8fd1, transparent: true, opacity: 0.78, roughness: 0.2, metalness: 0.1
+  });
+  const water = new THREE.Mesh(wgeo, wmat);
+  water.rotation.x = -Math.PI/2;
+  water.position.set(-26, 0.06, 18);
+  scene.add(water);
+  waterAreas.push({ min:new THREE.Vector3(-33,0,13), max:new THREE.Vector3(-19,0,23) });
+}
+
+function addBuildings() {
+  // 木屋（在右后区域，作为视觉 + 钥匙守护点附近）
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x6b3a1e, roughness: 0.9 });
+
+  const buildHouse = (x, z, ry=0) => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), wood);
+    body.position.y = 1.5; body.castShadow = true; body.receiveShadow = true;
+    g.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2, 4), roofMat);
+    roof.position.y = 4; roof.rotation.y = Math.PI/4; roof.castShadow = true;
+    g.add(roof);
+    g.position.set(x, 0, z); g.rotation.y = ry;
+    scene.add(g);
+    colliders.push({
+      min: new THREE.Vector3(x-2.6, 0, z-2.1),
+      max: new THREE.Vector3(x+2.6, 3, z+2.1),
+      blocks: true
+    });
+  };
+  buildHouse(30, 8, -0.3);
+  buildHouse(34, -8, 0.8);
+
+  // 几个装饰柱（圆柱）
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0xcfc6b8, roughness: 0.8 });
+  for (const [x,z] of [[10,10],[-10,-10],[14,-6]]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,3,12), pillarMat);
+    p.position.set(x, 1.5, z); p.castShadow = true; p.receiveShadow = true;
+    scene.add(p);
+    colliders.push({ min:new THREE.Vector3(x-0.5,0,z-0.5), max:new THREE.Vector3(x+0.5,3,z+0.5), blocks:true });
+  }
+}
+
+/* ---- 钥匙 ---- */
+let keyMesh, keyLight;
+function addKey() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xb8860b, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.6 });
+  // 钥匙杆
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.0, 10), mat);
+  shaft.rotation.z = Math.PI/2;
+  g.add(shaft);
+  // 钥匙齿
+  const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.1), mat);
+  tooth.position.set(0.55, -0.35, 0);
+  g.add(tooth);
+  // 钥匙头（圆环）
+  const head = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.08, 8, 16), mat);
+  head.position.x = -0.55;
+  g.add(head);
+
+  // 钥匙放在门( z=-18 )之前的前区，避免"需要钥匙开门→但钥匙在门后"死循环
+  g.position.set(-34, 1.2, -8);
+  g.castShadow = true;
+  scene.add(g);
+  keyMesh = g;
+  keyLight = new THREE.PointLight(0xffd23f, 1.2, 8, 2);
+  keyLight.position.copy(g.position);
+  scene.add(keyLight);
+}
+
+/* ---- 门 ---- */
+let doorPivot, doorCol;
+function addDoor() {
+  // 门框 + 可旋转门板（位于地图后部，分隔终点区域）
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x4a3520, roughness: 0.9 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x9a6b35, roughness: 0.85 });
+
+  // 门框（两侧柱 + 顶梁，非碰撞，仅视觉；两侧空隙用墙填上）
+  const postGeo = new THREE.BoxGeometry(0.6, 3.4, 0.6);
+  const lpost = new THREE.Mesh(postGeo, frameMat); lpost.position.set(-2.3, 1.7, -18); lpost.castShadow=true; scene.add(lpost);
+  const rpost = new THREE.Mesh(postGeo, frameMat); rpost.position.set( 2.3, 1.7, -18); rpost.castShadow=true; scene.add(rpost);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.6, 0.6), frameMat);
+  lintel.position.set(0, 3.4, -18); lintel.castShadow=true; scene.add(lintel);
+
+  // 两侧墙体（阻挡绕行）：门洞 x∈[-2,2]，左墙 [-half,-2]，右墙 [2,half]
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x7a5a32, roughness: 0.9 });
+  const sideW = CFG.world.half - 2;                 // 46
+  const sideL = new THREE.Mesh(new THREE.BoxGeometry(sideW, 3.4, 0.6), wallMat);
+  sideL.position.set(-(2 + sideW/2), 1.7, -18);     // -25
+  sideL.castShadow = true; sideL.receiveShadow = true; scene.add(sideL);
+  const sideR = sideL.clone(); sideR.position.x = -sideL.position.x; scene.add(sideR);
+  colliders.push({ min:new THREE.Vector3(-CFG.world.half,0,-18.3), max:new THREE.Vector3(-2.0,3.4,-17.7), blocks:true });
+  colliders.push({ min:new THREE.Vector3( 2.0,0,-18.3), max:new THREE.Vector3( CFG.world.half,3.4,-17.7), blocks:true });
+
+  // 门板（铰链在左侧）
+  doorPivot = new THREE.Group();
+  doorPivot.position.set(-2, 0, -18);
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.2), doorMat);
+  panel.position.set(2, 1.5, 0); panel.castShadow = true; panel.receiveShadow = true;
+  doorPivot.add(panel);
+  scene.add(doorPivot);
+  // 门碰撞：未开时阻挡（一个 AABB，跟随门关闭状态）
+  doorCol = {
+    min: new THREE.Vector3(-2, 0, -18.1),
+    max: new THREE.Vector3( 2, 3, -17.9),
+    blocks: true
+  };
+  colliders.push(doorCol);
+}
+
+/* ---- 终点光柱 ---- */
+let goalMesh, goalLight;
+function addGoal() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x36c98a, emissive: 0x1f7a55, emissiveIntensity: 0.7, transparent:true, opacity:0.7 });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 6, 20, 1, true), mat);
+  beam.position.y = 3; g.add(beam);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.12, 10, 24), new THREE.MeshStandardMaterial({color:0x9af0c4, emissive:0x36c98a, emissiveIntensity:0.6}));
+  ring.rotation.x = Math.PI/2; ring.position.y = 0.1; g.add(ring);
+  g.position.set(0, 0, -34);
+  scene.add(g);
+  goalMesh = g;
+  goalLight = new THREE.PointLight(0x36c98a, 1.5, 14, 2);
+  goalLight.position.set(0, 3, -34);
+  scene.add(goalLight);
+}
+
+/* ============================================================
+ *  玩家
+ * ============================================================ */
+let playerGroup, playerSword, playerBody;
+function buildPlayer() {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: 0x3da9fc, roughness: 0.6 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffe0b3, roughness: 0.6 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.5), skin);
+  body.position.y = 1.1; body.castShadow = true;
+  g.add(body); playerBody = body;
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), headMat);
+  head.position.y = 1.9; head.castShadow = true;
+  g.add(head);
+
+  // 手臂
+  const armGeo = new THREE.BoxGeometry(0.22, 0.7, 0.22);
+  const armL = new THREE.Mesh(armGeo, skin); armL.position.set(-0.55, 1.15, 0); armL.castShadow=true; g.add(armL);
+  const armR = new THREE.Mesh(armGeo, skin); armR.position.set( 0.55, 1.15, 0); armR.castShadow=true; g.add(armR);
+  // 腿
+  const legGeo = new THREE.BoxGeometry(0.26, 0.6, 0.26);
+  const legL = new THREE.Mesh(legGeo, new THREE.MeshStandardMaterial({color:0x2b3a55})); legL.position.set(-0.2, 0.3, 0); legL.castShadow=true; g.add(legL);
+  const legR = legL.clone(); legR.position.x = 0.2; g.add(legR);
+
+  // 剑（拿在右手）
+  const swordMat = new THREE.MeshStandardMaterial({ color: 0xe8eef5, roughness: 0.3, metalness: 0.6 });
+  const sword = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 0.1), swordMat);
+  sword.position.set(0, -0.6, 0);
+  const swordHand = new THREE.Group();
+  swordHand.position.set(0.7, 1.15, 0.2);
+  swordHand.add(sword);
+  g.add(swordHand);
+  playerSword = swordHand;
+
+  g.position.copy(State.player.pos);
+  scene.add(g);
+  playerGroup = g;
+}
+
+/* ============================================================
+ *  敌人
+ * ============================================================ */
+function buildEnemy(x, z) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe23b3b, roughness: 0.6, emissive: 0x3a0606, emissiveIntensity: 0.4 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), mat);
+  body.position.y = 0.9; body.castShadow = true;
+  g.add(body);
+  // 眼睛（朝向感）
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5 });
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), eyeMat);
+  eye.position.set(0.35, 1.1, 0.55);
+  g.add(eye);
+
+  g.position.set(x, 0, z);
+  scene.add(g);
+  const e = {
+    group: g, body, eye,
+    pos: new THREE.Vector3(x, 0, z),
+    hp: CFG.enemy.hp, alive: true,
+    radius: CFG.enemy.radius,
+    hitFlash: 0
+  };
+  State.enemies.push(e);
+  return e;
+}
+
+/* ============================================================
+ *  碰撞辅助
+ * ============================================================ */
+function aabbOverlap(minA, maxA, minB, maxB) {
+  return (minA.x <= maxB.x && maxA.x >= minB.x &&
+          minA.y <= maxB.y && maxA.y >= minB.y &&
+          minA.z <= maxB.z && maxA.z >= minB.z);
+}
+// 玩家近似为圆柱（XZ 平面圆），对 AABB 做 XZ 圆-矩形碰撞，返回是否冲突
+function circleAABB(px, pz, r, min, max) {
+  const cx = Math.max(min.x, Math.min(px, max.x));
+  const cz = Math.max(min.z, Math.min(pz, max.z));
+  const dx = px - cx, dz = pz - cz;
+  return (dx*dx + dz*dz) < r*r;
+}
+// 沿单轴推进并解决碰撞（推开）
+function moveWithCollision(pos, dx, dz) {
+  const r = CFG.player.radius;
+  // X 轴
+  let nx = pos.x + dx;
+  for (const c of colliders) {
+    if (!c.blocks) continue;
+    if (circleAABB(nx, pos.z, r, c.min, c.max)) {
+      // 推回
+      if (dx > 0) nx = c.min.x - r - 0.001;
+      else if (dx < 0) nx = c.max.x + r + 0.001;
+    }
+  }
+  pos.x = nx;
+  // Z 轴
+  let nz = pos.z + dz;
+  for (const c of colliders) {
+    if (!c.blocks) continue;
+    if (circleAABB(pos.x, nz, r, c.min, c.max)) {
+      if (dz > 0) nz = c.min.z - r - 0.001;
+      else if (dz < 0) nz = c.max.z + r + 0.001;
+    }
+  }
+  pos.z = nz;
+  // 水池：不可进入（推回原位）
+  for (const w of waterAreas) {
+    if (circleAABB(pos.x, pos.z, r, w.min, w.max)) {
+      // 简单处理：把玩家推到水池外（沿原方向反向）
+      pos.x -= dx; pos.z -= dz;
+      return;
+    }
+  }
+}
+
+/* ============================================================
+ *  HUD 更新
+ * ============================================================ */
+const hpFill = document.getElementById('hp-fill');
+const hpText = document.getElementById('hp-text');
+const questText = document.getElementById('quest-text');
+
+function updateHUD() {
+  const p = State.player;
+  const pct = Math.max(0, p.hp) / CFG.player.maxHp;
+  hpFill.style.width = (pct*100).toFixed(0) + '%';
+  hpText.textContent = `${Math.max(0,Math.ceil(p.hp))}/${CFG.player.maxHp}`;
+  // 任务文本
+  if (!p.hasKey) questText.textContent = '寻找金色钥匙（地图左侧，被敌人守护）';
+  else if (!State.puzzle.doorOpen) questText.textContent = '带着钥匙前往木门（地图后部）';
+  else if (!State.puzzle.reachedGoal) questText.textContent = '穿过木门，进入绿色终点光柱';
+  else questText.textContent = '已通关！';
+}
+
+/* ============================================================
+ *  结束界面
+ * ============================================================ */
+const endScreen = document.getElementById('end-screen');
+const endTitle = document.getElementById('end-title');
+const endMsg = document.getElementById('end-msg');
+const endStats = document.getElementById('end-stats');
+const endCard = document.getElementById('end-card');
+
+function showEnd(won) {
+  State.status = won ? 'won' : 'dead';
+  endCard.classList.toggle('win', won);
+  endCard.classList.toggle('lose', !won);
+  endTitle.textContent = won ? '通关成功！' : '你倒下了';
+  endMsg.textContent = won
+    ? '你找到了钥匙、打开木门、抵达终点光柱。冒险完成！'
+    : '勇者倒下了，但冒险还未结束。回到起点重新出发吧。';
+  const t = State.elapsed;
+  endStats.textContent = `用时 ${Math.floor(t/60)}分${Math.floor(t%60)}秒 · 剩余HP ${Math.max(0,Math.ceil(State.player.hp))}`;
+  endScreen.classList.remove('hidden');
+}
+
+/* ============================================================
+ *  重置 / 重生
+ * ============================================================ */
+function resetGame() {
+  // 重置玩家
+  const p = State.player;
+  p.pos.copy(State.spawnPoint);
+  p.pos.y = 0;
+  p.vel.set(0,0,0);
+  p.yaw = 0;
+  p.onGround = true;
+  p.hp = CFG.player.maxHp;
+  p.hasKey = false;
+  p.attackTimer = 0; p.attackActive = 0; p.invulnTimer = 0;
+  if (playerGroup) { playerGroup.position.copy(p.pos); playerGroup.rotation.y = 0; }
+
+  // 重置钥匙
+  State.puzzle.keyPicked = false;
+  State.puzzle.doorOpen = false;
+  State.puzzle.reachedGoal = false;
+  if (keyMesh) keyMesh.visible = true;
+  if (doorPivot) doorPivot.rotation.y = 0;
+  if (doorCol) doorCol.blocks = true;
+
+  // 重置敌人
+  for (const e of State.enemies) {
+    e.alive = true; e.hp = CFG.enemy.hp;
+    e.group.visible = true;
+    e.group.position.copy(e.pos);
+    e.body.material.color.set(0xe23b3b);
+    e.hitFlash = 0;
+  }
+  State.enemyTouchCd = {};
+
+  State.startTime = performance.now()/1000;
+  State.elapsed = 0;
+  State.status = 'playing';
+  endScreen.classList.add('hidden');
+  updateHUD();
+}
+
+/* ============================================================
+ *  主更新
+ * ============================================================ */
+function update(dt) {
+  if (State.status !== 'playing') return;
+  State.elapsed = performance.now()/1000 - State.startTime;
+  const p = State.player;
+
+  Input.poll();
+
+  // ---- 朝向（移动方向） ----
+  const mx = Input.move.x, my = Input.move.y;
+  if (mx !== 0 || my !== 0) {
+    // 相机相对方向：相机绕 Y 偏移 → 把输入转到世界
+    const camYaw = cameraYaw;
+    // 相机在玩家 +Z 后方，W(=+y) 应朝 -Z 前进；右(D=+x) 朝 +X
+    const wx = mx * Math.cos(camYaw) - my * Math.sin(camYaw);
+    const wz = -mx * Math.sin(camYaw) - my * Math.cos(camYaw);
+    const yaw = Math.atan2(wx, wz);
+    // 平滑转向
+    let dy = yaw - p.yaw;
+    while (dy > Math.PI) dy -= Math.PI*2;
+    while (dy < -Math.PI) dy += Math.PI*2;
+    p.yaw += dy * Math.min(1, dt*12);
+    playerGroup.rotation.y = p.yaw;
+
+    const len = Math.hypot(wx, wz) || 1;
+    const speed = CFG.player.speed * Math.min(1, Math.hypot(mx,my));
+    moveWithCollision(p.pos, (wx/len)*speed*dt, (wz/len)*speed*dt);
+  }
+
+  // ---- 跳跃 / 重力 ----
+  if (Input.jumpQueued && p.onGround) {
+    p.vel.y = CFG.player.jumpV;
+    p.onGround = false;
+  }
+  Input.jumpQueued = false;
+  p.vel.y -= CFG.player.gravity * dt;
+  p.pos.y += p.vel.y * dt;
+  if (p.pos.y <= 0) { p.pos.y = 0; p.vel.y = 0; p.onGround = true; }
+
+  // ---- 攻击 ----
+  p.attackTimer = Math.max(0, p.attackTimer - dt);
+  p.attackActive = Math.max(0, p.attackActive - dt);
+  if (Input.attackQueued && p.attackTimer <= 0) {
+    p.attackTimer = CFG.player.attackCooldown;
+    p.attackActive = 0.25;  // 判定窗口
+  }
+  Input.attackQueued = false;
+
+  // 剑挥动动画
+  if (p.attackTimer > 0) {
+    const t = 1 - p.attackTimer / CFG.player.attackCooldown;
+    playerSword.rotation.x = -Math.sin(t*Math.PI) * 1.6;
+  } else {
+    playerSword.rotation.x = 0;
+  }
+
+  // 攻击命中判定
+  if (p.attackActive > 0) {
+    const fwd = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+    for (const e of State.enemies) {
+      if (!e.alive) continue;
+      const to = new THREE.Vector3().subVectors(e.pos, p.pos); to.y = 0;
+      const dist = to.length();
+      if (dist > CFG.player.attackRange + e.radius) continue;
+      to.normalize();
+      if (Math.acos(Math.min(1, Math.max(-1, to.dot(fwd)))) > CFG.player.attackArc/2) continue;
+      // 命中
+      e.hp -= CFG.player.attackDmg;
+      e.hitFlash = 0.15;
+      if (e.hp <= 0) {
+        e.alive = false; e.group.visible = false;
+      }
+    }
+  }
+
+  // ---- 敌人 AI ----
+  p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+  for (const e of State.enemies) {
+    if (!e.alive) continue;
+    e.hitFlash = Math.max(0, e.hitFlash - dt);
+    if (e.hitFlash > 0) e.body.material.color.set(0xffffff);
+    else e.body.material.color.set(0xe23b3b);
+
+    const to = new THREE.Vector3().subVectors(p.pos, e.pos); to.y = 0;
+    const dist = to.length();
+    if (dist > 0.001) to.normalize();
+    if (dist < 22) {  // 感知范围
+      const sp = CFG.enemy.speed * dt;
+      // 简单避障：直接朝玩家移动，靠碰撞推开静态物
+      const nx = e.pos.x + to.x * sp;
+      const nz = e.pos.z + to.z * sp;
+      // 敌人 vs 静态碰撞（简易：若碰撞则不移动该轴）
+      let blockedX = false, blockedZ = false;
+      for (const c of colliders) {
+        if (!c.blocks) continue;
+        if (circleAABB(nx, e.pos.z, e.radius, c.min, c.max)) blockedX = true;
+        if (circleAABB(e.pos.x, nz, e.radius, c.min, c.max)) blockedZ = true;
+      }
+      // 门未开时也阻挡敌人
+      if (blockedX) e.pos.x += to.x * sp * 0.0;
+      else e.pos.x = nx;
+      if (blockedZ) e.pos.z += to.z * sp * 0.0;
+      else e.pos.z = nz;
+      e.group.position.set(e.pos.x, 0, e.pos.z);
+      // 朝向玩家
+      e.group.rotation.y = Math.atan2(to.x, to.z);
+    }
+    // 接触伤害
+    const touchDist = new THREE.Vector3().subVectors(p.pos, e.pos); touchDist.y = 0;
+    if (touchDist.length() < (CFG.player.radius + e.radius) && p.invulnTimer <= 0) {
+      const id = State.enemies.indexOf(e);
+      const last = State.enemyTouchCd[id] || 0;
+      if (State.elapsed - last >= CFG.enemy.touchCd) {
+        p.hp -= CFG.enemy.dmg;
+        p.invulnTimer = CFG.player.invuln;
+        State.enemyTouchCd[id] = State.elapsed;
+        // 击退
+        const kb = new THREE.Vector3().copy(touchDist).normalize();
+        p.pos.x += kb.x * 0.6; p.pos.z += kb.z * 0.6;
+      }
+    }
+  }
+
+  // ---- 钥匙拾取 ----
+  if (!State.puzzle.keyPicked && keyMesh) {
+    const d = new THREE.Vector3().subVectors(p.pos, keyMesh.position); d.y = 0;
+    if (d.length() < CFG.player.radius + 0.8) {
+      State.puzzle.keyPicked = true;
+      p.hasKey = true;
+      keyMesh.visible = false;
+    } else {
+      keyMesh.rotation.y += dt * 2;
+      keyMesh.position.y = 1.2 + Math.sin(State.elapsed*2.5)*0.2;
+      if (keyLight) keyLight.position.y = keyMesh.position.y;
+    }
+  }
+
+  // ---- 门开启 ----
+  if (p.hasKey && !State.puzzle.doorOpen) {
+    const d = new THREE.Vector3(p.pos.x, 0, -18).sub(new THREE.Vector3(0,0,0));
+    if (Math.hypot(p.pos.x, p.pos.z + 18) < 5) {
+      State.puzzle.doorOpen = true;
+      doorCol.blocks = false;
+    }
+  }
+  if (State.puzzle.doorOpen) {
+    // 旋转开门（向内开 90°）
+    const target = -Math.PI/2;
+    doorPivot.rotation.y += (target - doorPivot.rotation.y) * Math.min(1, dt*4);
+  }
+
+  // ---- 终点检测 ----
+  if (State.puzzle.doorOpen && !State.puzzle.reachedGoal) {
+    const d = new THREE.Vector3().subVectors(p.pos, new THREE.Vector3(0,0,-34)); d.y = 0;
+    if (d.length() < 1.6) {
+      State.puzzle.reachedGoal = true;
+      showEnd(true);
+    }
+  }
+  if (goalMesh) { goalMesh.rotation.y += dt * 0.6; }
+
+  // ---- 死亡 ----
+  if (p.hp <= 0 && State.status === 'playing') {
+    showEnd(false);
+  }
+
+  // 同步玩家网格
+  playerGroup.position.copy(p.pos);
+
+  updateHUD();
+}
+
+/* ============================================================
+ *  相机
+ * ============================================================ */
+let cameraYaw = 0;  // 当前相机绕玩家水平角（暂固定，可扩展）
+function updateCamera(dt) {
+  const p = State.player;
+  // 相机在玩家后方偏上
+  const back = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0,1,0), cameraYaw);
+  const desired = new THREE.Vector3(
+    p.pos.x + back.x * CFG.cam.distance,
+    p.pos.y + CFG.cam.height,
+    p.pos.z + back.z * CFG.cam.distance
+  );
+  camera.position.lerp(desired, Math.min(1, dt * CFG.cam.lerp));
+  camera.lookAt(p.pos.x, p.pos.y + 1.0, p.pos.z);
+}
+
+/* ============================================================
+ *  主循环
+ * ============================================================ */
+let lastT = performance.now()/1000;
+function loop() {
+  const now = performance.now()/1000;
+  let dt = now - lastT; lastT = now;
+  if (dt > 0.05) dt = 0.05;  // clamp，避免切后台跳变
+  update(dt);
+  updateCamera(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+ *  尺寸适配
+ * ============================================================ */
+function onResize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
+
+/* ============================================================
+ *  触屏检测
+ * ============================================================ */
+function detectTouch() {
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  if (isTouch) document.body.classList.add('touch');
+}
+
+/* ============================================================
+ *  初始化
+ * ============================================================ */
+function init() {
+  detectTouch();
+  Input.init();
+  addGround();
+  addBoundaryWalls();
+  addWater();
+  addBuildings();
+  addKey();
+  addDoor();
+  addGoal();
+  buildPlayer();
+  // 敌人布置（在钥匙与路径上）
+  buildEnemy(-18, 0);     // 前区中央
+  buildEnemy(-6, -10);    // 门路径上
+  buildEnemy(-24, -2);    // 守在通往钥匙的路线上
+  buildEnemy(8, -16);     // 门附近
+
+  resetGame();
+  onResize();
+  loop();
+
+  // 按钮
+  document.getElementById('btn-start').addEventListener('click', () => {
+    document.getElementById('start-screen').classList.add('hidden');
+    resetGame();
+  });
+  document.getElementById('btn-restart').addEventListener('click', () => {
+    resetGame();
+  });
+}
+
+init();
+</script>
+</body>
+</html>
