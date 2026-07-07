@@ -17,10 +17,10 @@ export default function TopBar() {
           </div>
           <div>
             <h1 className="font-title text-xl text-gradient-gold leading-none tracking-wider">
-              棋思阁
+              chessgame.com
             </h1>
             <p className="text-[10px] text-gold/50 font-body mt-0.5 tracking-widest">
-              MULTI · AI · XIANGQI · ARENA
+              多 · AI · 象棋 · 对战 · 平台
             </p>
           </div>
         </div>
