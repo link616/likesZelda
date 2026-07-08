@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face { font-family: 'Ma Shan Zheng'; src: url('https://fonts.gstatic.com/s/mashanzheng/v10/NaPecZTRCLxvwo41b4gvzkXaRMHsDIRSfr3p.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'ZCOOL XiaoWei'; src: url('https://fonts.gstatic.com/s/zcoolxiaowei/v16/NaPecZTRCLxvwo41b4gvzkXaRMHsDIRSfr3p.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Serif SC'; src: url('https://fonts.gstatic.com/s/notoserifsc/v22/H4chBXePl9DZ0Xe7gG9cyOj7oqPcPQ.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { font-family: '"Noto Serif SC", serif'; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+}
+
+@layer utilities {
+  .font-brush { font-family: '"Ma Shan Zheng", cursive'; }
+  .font-title { font-family: '"ZCOOL XiaoWei", serif'; }
+  .font-body { font-family: '"Noto Serif SC", serif'; }
+  .text-gradient-gold { background: linear-gradient(135deg, #c9a86a, #f0d79c); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .wood-texture { background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%238B4513' fill-opacity='0.15'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); }
+}
+
+@layer components {
+  .panel-ink { @apply bg-ink-900/80 border border-gold/20 rounded-lg shadow-lg; }
+  .btn-ink { @apply px-3 py-1.5 rounded-md border border-gold/30 bg-ink-800/60 text-gold/80 text-sm font-body hover:border-gold/60 hover:text-gold hover:bg-ink-750/60 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5; }
+  .btn-ink-primary { @apply bg-gradient-to-b from-gold/25 to-gold/10 border-gold/50 text-gold-light hover:from-gold/35 hover:to-gold/20; }
+  .btn-ink-ghost { @apply border-transparent bg-transparent text-gold/70 hover:text-gold; }
+  .input-ink { @apply flex-1 px-3 py-2 rounded-md border border-gold/20 bg-ink-850/80 text-paper text-sm font-body placeholder:text-gold/40 focus:border-gold/50 focus:outline-none transition-colors; }
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+.cursor-blink { animation: blink 1s step-end infinite; display: inline-block; width: 2px; height: 14px; background: currentColor; vertical-align: text-bottom; }
